@@ -75,7 +75,6 @@ func GetThreadDetailHandler(c *gin.Context) {
 	if thr.User.Name != nil {
 		uname = *thr.User.Name
 	}
-	// Decode JSON blobs to proper JSON objects in response
 	var content interface{}
 	_ = json.Unmarshal(thr.ContentJSON, &content)
 	var meta interface{}
@@ -87,7 +86,7 @@ func GetThreadDetailHandler(c *gin.Context) {
 		"summary":     thr.Summary,
 		"content_type": thr.ContentType,
 		"content":     content,
-		"telegram":    meta["telegram"],
+		"meta":        meta, // seluruh meta dikirim (image, telegram, etc)
 		"created_at":  thr.CreatedAt.Unix(),
 		"user": gin.H{
 			"username":   uname,
@@ -111,10 +110,6 @@ func CreateThreadHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "request tidak valid"})
 		return
 	}
-	if req.Telegram == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Contact telegram wajib diisi"})
-		return
-	}
 	req.ContentType = strings.ToLower(req.ContentType)
 	if req.ContentType == "" {
 		req.ContentType = "table"
@@ -126,12 +121,11 @@ func CreateThreadHandler(c *gin.Context) {
 		return
 	}
 
-	// Masukkan telegram ke meta JSON
+	// Pastikan meta adalah map (bisa dari frontend, image/telegram sudah masuk di meta)
 	meta := req.Meta
 	if meta == nil {
-		meta = make(map[string]interface{})
+		meta = map[string]interface{}{}
 	}
-	meta["telegram"] = req.Telegram
 
 	contentJSON := datatypes.JSON([]byte("{}"))
 	if req.Content != nil {
