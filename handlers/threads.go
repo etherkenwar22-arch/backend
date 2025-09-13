@@ -6,19 +6,11 @@ import (
 	"strings"
 
 	"backend-gin/database"
+	"backend-gin/dto"
 	"backend-gin/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/datatypes"
 )
-
-type CreateThreadRequest struct {
-	CategorySlug string                 `json:"category_slug" binding:"required"`
-	Title        string                 `json:"title" binding:"required"`
-	Summary      string                 `json:"summary"`
-	ContentType  string                 `json:"content_type" binding:"required"` // table
-	Content      map[string]interface{} `json:"content" binding:"required"`
-	Meta         map[string]interface{} `json:"meta"`
-}
 
 type ThreadListItem struct {
 	ID        uint   `json:"id"`
@@ -107,7 +99,6 @@ func GetThreadDetailHandler(c *gin.Context) {
 }
 
 func CreateThreadHandler(c *gin.Context) {
-	// Require auth
 	userIfc, ok := c.Get("user")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -115,12 +106,15 @@ func CreateThreadHandler(c *gin.Context) {
 	}
 	user := userIfc.(*models.User)
 
-	var req CreateThreadRequest
+	var req dto.CreateThreadRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "request tidak valid"})
 		return
 	}
-	// normalize
+	if req.Telegram == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Contact telegram wajib diisi"})
+		return
+	}
 	req.ContentType = strings.ToLower(req.ContentType)
 	if req.ContentType == "" {
 		req.ContentType = "table"
@@ -132,14 +126,21 @@ func CreateThreadHandler(c *gin.Context) {
 		return
 	}
 
+	// Masukkan telegram ke meta JSON
+	meta := req.Meta
+	if meta == nil {
+		meta = make(map[string]interface{})
+	}
+	meta["telegram"] = req.Telegram
+
 	contentJSON := datatypes.JSON([]byte("{}"))
 	if req.Content != nil {
-		b, _ := jsonMarshal(req.Content)
+		b, _ := json.Marshal(req.Content)
 		contentJSON = datatypes.JSON(b)
 	}
 	metaJSON := datatypes.JSON([]byte("{}"))
-	if req.Meta != nil {
-		b, _ := jsonMarshal(req.Meta)
+	if meta != nil {
+		b, _ := json.Marshal(meta)
 		metaJSON = datatypes.JSON(b)
 	}
 
@@ -157,11 +158,4 @@ func CreateThreadHandler(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"id": thr.ID})
-}
-
-// tiny helper avoiding adding stdlib json as import in header above
-func jsonMarshal(v interface{}) ([]byte, error) {
-	type m = map[string]interface{}
-	type a = []interface{}
-	return json.Marshal(v)
 }

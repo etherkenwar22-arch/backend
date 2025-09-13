@@ -29,7 +29,7 @@ func main() {
 	corsConfig := cors.DefaultConfig()
 	frontend := os.Getenv("FRONTEND_BASE_URL")
 	if frontend == "" {
-		frontend = "http://localhost:3000"
+		frontend = "https://frontend-three-xi-51.vercel.app/"
 	}
 	corsConfig.AllowOrigins = []string{frontend}
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Type", "Authorization"}
@@ -80,6 +80,6 @@ func main() {
 	}
 
 	log.Println("Server backend berjalan di http://localhost:8080")
-	router.Run("localhost:8080")
+	router.Run(":8080")
 }
 
