@@ -95,7 +95,7 @@ func GithubCallbackHandler(c *gin.Context) {
 	q.Set("token", jwtString)
 	// Tentukan langkah berikutnya
 	next := "/"
-	if user.Name == nil || *user.Name == "" || user.TransferPasswordHash == "" {
+	if user.Name == nil || *user.Name == "" {
 		next = "/set-username"
 	}
 	q.Set("next", next)

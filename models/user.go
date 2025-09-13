@@ -11,7 +11,6 @@ type User struct {
 	Name                 *string        `gorm:"unique"`
 	AvatarURL            string
 	Balance              float64        `gorm:"default:0"`
-	TransferPasswordHash string         `gorm:"default:''"`
 
 	FullName             *string        `gorm:"default:null"`
 	Bio                  string         `gorm:"type:text"`

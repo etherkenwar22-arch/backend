@@ -87,7 +87,7 @@ func GetThreadDetailHandler(c *gin.Context) {
 		"summary":     thr.Summary,
 		"content_type": thr.ContentType,
 		"content":     content,
-		"meta":        meta,
+		"telegram":    meta["telegram"],
 		"created_at":  thr.CreatedAt.Unix(),
 		"user": gin.H{
 			"username":   uname,
