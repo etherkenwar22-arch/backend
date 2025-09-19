@@ -57,6 +57,7 @@ func migrateAndSeed() {
 		&models.Credential{},
 		&models.Category{},
 		&models.Thread{},
+		&models.Transfer{},
 		&DepositAddress{},
 	); err != nil {
 		panic("AutoMigrate gagal: " + err.Error())

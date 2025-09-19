@@ -23,6 +23,7 @@ func main() {
 
 	database.InitDB()
 	worker.RunDepositMonitor()
+	worker.RunTransferMonitor()
 
 	config.InitConfig()
 	router := gin.Default()
@@ -34,6 +35,8 @@ func main() {
 	corsConfig.AllowOrigins = []string{frontend}
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Type", "Authorization"}
 	router.Use(cors.New(corsConfig))
+        // Serve file statis: /static/...
+        router.Static("/static", "./public")
 
 	api := router.Group("/api")
 	{
@@ -49,6 +52,7 @@ func main() {
 			account.GET("/me", middleware.AuthMiddleware(), handlers.GetMyAccountHandler)
 			account.PUT("", middleware.AuthMiddleware(), handlers.UpdateMyAccountHandler)
 			account.POST("/change-username", middleware.AuthMiddleware(), handlers.ChangeUsernamePaidHandler)
+                        account.PUT("/avatar", middleware.AuthMiddleware(), handlers.UploadAvatarHandler)
 		}
 
 		user := api.Group("/user")
@@ -65,18 +69,21 @@ func main() {
 			threads.GET("/category/:slug", handlers.GetThreadsByCategoryHandler)
 			threads.GET("/:id", middleware.AuthMiddleware(), handlers.GetThreadDetailHandler)
 			threads.POST("", middleware.AuthMiddleware(), handlers.CreateThreadHandler)
-		}
+                        threads.GET("/me", middleware.AuthMiddleware(), handlers.GetMyThreadsHandler)
+                        threads.PUT("/:id", middleware.AuthMiddleware(), handlers.UpdateThreadHandler)
+      		}
 
 		badges := api.Group("/badges")
 		{
 			badges.GET("/:id", handlers.GetBadgeDetailHandler)
 		}
 
-		balance := api.Group("/balance")
-		{
-			balance.GET("/refill/info", handlers.GetRefillBalanceInfoHandler)
-			balance.GET("/refill/address", middleware.AuthMiddleware(), handlers.GetRefillDepositAddressHandler)
-		}
+	balance := api.Group("/balance")
+	{
+		balance.GET("/refill/info", handlers.GetRefillBalanceInfoHandler)
+		balance.GET("/refill/address", middleware.AuthMiddleware(), handlers.GetRefillDepositAddressHandler)
+		balance.POST("/transfer", middleware.AuthMiddleware(), handlers.TransferBalanceHandler)
+	}
 	}
 
 	log.Println("Server backend berjalan di http://localhost:8080")

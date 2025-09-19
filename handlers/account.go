@@ -3,6 +3,11 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+        "path/filepath"
+        "strings"
+        "time"
+        "os"
+        "fmt"
 
 	"backend-gin/database"
 	"backend-gin/models"
@@ -143,4 +148,78 @@ func BuildPublicProfile(u *models.User) gin.H {
 		"avatar_url": u.AvatarURL,
 		"id": u.ID,
 	}
+}
+
+// PUT /api/account/avatar
+func UploadAvatarHandler(c *gin.Context) {
+    userIfc, ok := c.Get("user")
+    if !ok {
+        c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+        return
+    }
+    user := userIfc.(*models.User)
+
+    file, header, err := c.Request.FormFile("file")
+    if err != nil {
+        c.JSON(http.StatusBadRequest, gin.H{"error": "file tidak ditemukan"})
+        return
+    }
+    defer file.Close()
+
+    // Validasi ukuran (misal max 2MB)
+    if header.Size > 2*1024*1024 {
+        c.JSON(http.StatusBadRequest, gin.H{"error": "ukuran file maksimal 2MB"})
+        return
+    }
+
+    // Validasi ekstensi
+    ext := strings.ToLower(filepath.Ext(header.Filename))
+    allowed := map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
+    if !allowed[ext] {
+        c.JSON(http.StatusBadRequest, gin.H{"error": "format gambar harus .jpg .jpeg .png atau .webp"})
+        return
+    }
+
+    // Pastikan folder ada
+    if err := os.MkdirAll("public/avatars", 0755); err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal membuat folder penyimpanan"})
+        return
+    }
+
+    // Simpan file
+    filename := fmt.Sprintf("avatars/u%d_%d%s", user.ID, time.Now().Unix(), ext)
+    dst := filepath.Join("public", filename)
+
+    // Simpan dari stream
+    out, err := os.Create(dst)
+    if err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal membuat file"})
+        return
+    }
+    defer out.Close()
+    if _, err := out.ReadFrom(file); err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan file"})
+        return
+    }
+
+    // Bangun absolute URL (aware proxy/tunnel)
+    scheme := c.GetHeader("X-Forwarded-Proto")
+    if scheme == "" {
+        if c.Request.TLS != nil {
+            scheme = "https"
+        } else {
+            scheme = "http"
+        }
+    }
+    host := c.Request.Host
+    avatarURL := fmt.Sprintf("%s://%s/static/%s", scheme, host, filename)
+
+    // Update user
+    user.AvatarURL = avatarURL
+    if err := database.DB.Save(user).Error; err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan avatar ke profil"})
+        return
+    }
+
+    c.JSON(http.StatusOK, gin.H{"avatar_url": avatarURL})
 }

@@ -153,3 +153,79 @@ func CreateThreadHandler(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"id": thr.ID})
 }
+
+func UpdateThreadHandler(c *gin.Context) {
+    // Hanya pemilik thread yang boleh edit
+    userIfc, ok := c.Get("user")
+    if !ok {
+        c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+        return
+    }
+    user := userIfc.(*models.User)
+
+    id := c.Param("id")
+    var thr models.Thread
+    if err := database.DB.First(&thr, id).Error; err != nil {
+        c.JSON(http.StatusNotFound, gin.H{"error": "thread tidak ditemukan"})
+        return
+    }
+    if thr.UserID != user.ID {
+        c.JSON(http.StatusForbidden, gin.H{"error": "tidak boleh mengedit thread milik orang lain"})
+        return
+    }
+
+    var req dto.UpdateThreadRequest
+    if err := c.ShouldBindJSON(&req); err != nil {
+        c.JSON(http.StatusBadRequest, gin.H{"error": "request tidak valid"})
+        return
+    }
+
+    // Apply perubahan jika ada
+    if req.Title != nil {
+        thr.Title = *req.Title
+    }
+    if req.Summary != nil {
+        thr.Summary = *req.Summary
+    }
+    if req.ContentType != nil {
+        ct := strings.ToLower(strings.TrimSpace(*req.ContentType))
+        if ct == "" { ct = "table" }
+        thr.ContentType = ct
+    }
+    if req.Content != nil {
+        if b, err := json.Marshal(req.Content); err == nil {
+            thr.ContentJSON = datatypes.JSON(b)
+        } else {
+            c.JSON(http.StatusBadRequest, gin.H{"error": "content tidak valid"})
+            return
+        }
+    }
+    if req.Meta != nil {
+        // Normalisasi telegram agar konsisten: simpan selalu dengan awalan '@'
+        // Jika Meta adalah map[string]any, kita sentuh kunci "telegram" bila ada
+        // (Jika tidak ada, langsung simpan apa adanya)
+        if m, ok := req.Meta.(map[string]interface{}); ok {
+            if tg, ok := m["telegram"].(string); ok {
+                tg = strings.TrimSpace(tg)
+                if tg != "" && !strings.HasPrefix(tg, "@") {
+                    tg = "@" + tg
+                    m["telegram"] = tg
+                }
+                req.Meta = m
+            }
+        }
+        if b, err := json.Marshal(req.Meta); err == nil {
+            thr.Meta = datatypes.JSON(b)
+        } else {
+            c.JSON(http.StatusBadRequest, gin.H{"error": "meta tidak valid"})
+            return
+        }
+    }
+
+    if err := database.DB.Save(&thr).Error; err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan perubahan"})
+        return
+    }
+
+    c.JSON(http.StatusOK, gin.H{"status": "ok", "id": thr.ID})
+}
